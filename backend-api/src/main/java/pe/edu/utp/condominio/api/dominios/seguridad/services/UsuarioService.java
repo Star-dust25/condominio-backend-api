@@ -84,11 +84,11 @@ public class UsuarioService implements UserDetailsService {
                 .findFirst()
                 .orElse("SIN_ROL");
 
-        Optional<Residente> residenteOpt = residenteRepository.findByDni(usuario.getNumeroDocumento());
-        Long unidadId = residenteOpt
-                .filter(Residente::isActivo)
-                .map(r -> r.getUnidad().getId())
-                .orElse(null);
+        Optional<Residente> residenteOpt = residenteRepository.findByDni(usuario.getNumeroDocumento())
+                .filter(Residente::isActivo);
+        Optional<Unidad> unidadOcupanteOpt = residenteOpt.map(Residente::getUnidad)
+                .or(() -> unidadRepository.buscarPorDniOcupante(usuario.getNumeroDocumento()).stream().findFirst());
+        Long unidadId = unidadOcupanteOpt.map(Unidad::getId).orElse(null);
 
         String nombreCondominio = null;
         String torre = null;
@@ -97,8 +97,8 @@ public class UsuarioService implements UserDetailsService {
 
         Long condominioId = null;
 
-        if (unidadId != null) {
-            Unidad unidad = residenteOpt.get().getUnidad();
+        if (unidadOcupanteOpt.isPresent()) {
+            Unidad unidad = unidadOcupanteOpt.get();
             if (unidad.getCondominio() != null) {
                 condominioId = unidad.getCondominio().getId();
                 nombreCondominio = unidad.getCondominio().getNombre();
@@ -204,6 +204,11 @@ public class UsuarioService implements UserDetailsService {
             return residenteRepository.findByDni(usuario.getNumeroDocumento())
                     .filter(Residente::isActivo)
                     .map(r -> r.getUnidad().getCondominio().getId())
+                    .or(() -> unidadRepository.buscarPorDniOcupante(usuario.getNumeroDocumento())
+                            .stream()
+                            .filter(u -> u.getCondominio() != null)
+                            .findFirst()
+                            .map(u -> u.getCondominio().getId()))
                     .orElseThrow(
                             () -> new IllegalArgumentException("El usuario no tiene una unidad/condominio vinculado."));
         }

@@ -1,8 +1,14 @@
 package pe.edu.utp.condominio.api.dominios.seguridad.controllers;
 
+import java.util.Map;
+
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -61,12 +67,22 @@ public class AutenticacionRestController {
     @PostMapping("/registro")
     public ResponseEntity<?> registrarUsuario(@Valid @RequestBody RegistroUsuarioRequest peticion) {
         try {
-            autenticacionService.registrar(peticion);
-            return ResponseEntity.status(201).body("{\"mensaje\":\"Usuario registrado exitosamente\"}");
+            Authentication autenticacionActual = SecurityContextHolder.getContext().getAuthentication();
+            boolean esAdminAutenticado = autenticacionActual != null
+                    && autenticacionActual.isAuthenticated()
+                    && autenticacionActual.getAuthorities().stream()
+                            .anyMatch(autoridad -> "ROLE_ADMINISTRADOR".equals(autoridad.getAuthority()));
+
+            autenticacionService.registrar(peticion, esAdminAutenticado);
+            return ResponseEntity.status(HttpStatus.CREATED)
+                    .body(Map.of("mensaje", "Usuario registrado exitosamente"));
+        } catch (AccessDeniedException ex) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", ex.getMessage()));
         } catch (IllegalArgumentException ex) {
-            return ResponseEntity.badRequest().body("{\"error\":\"" + ex.getMessage() + "\"}");
+            return ResponseEntity.badRequest().body(Map.of("error", ex.getMessage()));
         } catch (Exception ex) {
-            return ResponseEntity.internalServerError().body("{\"error\":\"Error interno al registrar el usuario\"}");
+            return ResponseEntity.internalServerError()
+                    .body(Map.of("error", "Error interno al registrar el usuario"));
         }
     }
 }

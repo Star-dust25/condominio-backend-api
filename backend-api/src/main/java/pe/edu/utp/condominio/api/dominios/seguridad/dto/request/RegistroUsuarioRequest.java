@@ -30,7 +30,6 @@ public class RegistroUsuarioRequest {
     @NotBlank
     private String contrasena;
 
-    @NotNull
     private NombreRol rol;
 
     public RegistroUsuarioRequest() {

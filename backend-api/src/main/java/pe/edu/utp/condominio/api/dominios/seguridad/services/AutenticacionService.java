@@ -1,6 +1,7 @@
 package pe.edu.utp.condominio.api.dominios.seguridad.services;
 
 import java.util.Collections;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import pe.edu.utp.condominio.api.dominios.seguridad.dto.request.RegistroUsuarioRequest;
@@ -27,9 +28,26 @@ public class AutenticacionService {
     }
 
     public Usuario registrar(RegistroUsuarioRequest peticion) {
+        return registrar(peticion, false);
+    }
+
+    public Usuario registrar(RegistroUsuarioRequest peticion, boolean esAdminAutenticado) {
         validarRegistro(peticion);
 
-        Rol rol = obtenerRol(peticion.getRol());
+        NombreRol rolSolicitado = peticion.getRol();
+        NombreRol rolAsignado;
+
+        if (esAdminAutenticado) {
+            rolAsignado = (rolSolicitado != null) ? rolSolicitado : NombreRol.RESIDENTE;
+        } else {
+            if (rolSolicitado != null && rolSolicitado != NombreRol.RESIDENTE) {
+                throw new AccessDeniedException(
+                        "El registro público solo permite crear cuentas con rol RESIDENTE. La asignación de roles privilegiados requiere un ADMINISTRADOR autenticado.");
+            }
+            rolAsignado = NombreRol.RESIDENTE;
+        }
+
+        Rol rol = obtenerRol(rolAsignado);
 
         Usuario usuario = new Usuario();
         usuario.setNombres(peticion.getNombres().trim());

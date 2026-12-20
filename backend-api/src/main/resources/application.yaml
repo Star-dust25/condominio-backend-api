@@ -4,8 +4,6 @@ server:
 spring:
   application:
     name: backend-api
-  thymeleaf:
-    cache: false
   mail:
     host: smtp.gmail.com
     port: 587

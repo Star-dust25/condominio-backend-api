@@ -14,7 +14,9 @@ import org.springframework.stereotype.Service;
 import pe.edu.utp.condominio.api.dominios.seguridad.config.JwtProperties;
 import pe.edu.utp.condominio.api.dominios.seguridad.models.Usuario;
 import pe.edu.utp.condominio.api.dominios.unidades.models.Residente;
+import pe.edu.utp.condominio.api.dominios.unidades.models.Unidad;
 import pe.edu.utp.condominio.api.dominios.unidades.repositories.ResidenteRepository;
+import pe.edu.utp.condominio.api.dominios.unidades.repositories.UnidadRepository;
 import java.util.Optional;
 
 @Service
@@ -22,12 +24,16 @@ public class TokenService {
 
     private final JwtProperties propiedadesJwt;
     private final ResidenteRepository residenteRepository;
+    private final UnidadRepository unidadRepository;
     private Key clave;
     private long expiracionMillis;
 
-    public TokenService(JwtProperties propiedadesJwt, ResidenteRepository residenteRepository) {
+    public TokenService(JwtProperties propiedadesJwt,
+            ResidenteRepository residenteRepository,
+            UnidadRepository unidadRepository) {
         this.propiedadesJwt = propiedadesJwt;
         this.residenteRepository = residenteRepository;
+        this.unidadRepository = unidadRepository;
     }
 
     @PostConstruct
@@ -48,7 +54,11 @@ public class TokenService {
         Long unidadId = residenteOpt
                 .filter(Residente::isActivo)
                 .map(r -> r.getUnidad().getId())
-                .orElse(null);
+                .orElseGet(() -> unidadRepository.buscarPorDniOcupante(usuario.getNumeroDocumento())
+                        .stream()
+                        .findFirst()
+                        .map(Unidad::getId)
+                        .orElse(null));
 
         var builder = Jwts.builder()
                 .setSubject(String.valueOf(usuario.getId()))
