@@ -38,3 +38,6 @@ build/
 *.env
 application-*.yml
 application-*.yaml
+
+### JVM Crash Logs ###
+hs_err_pid*.log

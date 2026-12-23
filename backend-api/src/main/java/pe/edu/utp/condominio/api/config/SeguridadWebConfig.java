@@ -1,6 +1,10 @@
 package pe.edu.utp.condominio.api.config;
 
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
+
+import org.springframework.beans.factory.annotation.Value;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -27,6 +31,9 @@ public class SeguridadWebConfig {
 
     private final FiltroJwt filtroJwt;
 
+    @Value("${CORS_ALLOWED_ORIGINS:}")
+    private String corsAllowedOrigins;
+
     public SeguridadWebConfig(FiltroJwt filtroJwt) {
         this.filtroJwt = filtroJwt;
     }
@@ -38,8 +45,8 @@ public class SeguridadWebConfig {
                 .csrf(csrf -> csrf.disable())
                 .sessionManagement(sesion -> sesion.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(autenticacion -> autenticacion
-                        // 1. Autenticación pública y handshake HTTP inicial de WebSocket/SockJS
-                        .requestMatchers("/auth/**", "/api/auth/**", "/api/ws/**", "/error")
+                        // 1. Autenticación pública, healthcheck y handshake HTTP inicial de WebSocket/SockJS
+                        .requestMatchers("/auth/**", "/api/auth/**", "/api/health", "/api/ws/**", "/error")
                         .permitAll()
 
                         // 2. Perfil y autovinculación de usuarios
@@ -155,9 +162,16 @@ public class SeguridadWebConfig {
     @Bean
     public CorsConfigurationSource configuracionCors() {
         CorsConfiguration configuracion = new CorsConfiguration();
-        configuracion.setAllowedOriginPatterns(
-                Arrays.asList("http://localhost:4200", "https://*.vercel.app", "*"));
-        configuracion.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "DELETE", "OPTIONS"));
+        List<String> origenesPermitidos = new ArrayList<>(
+                Arrays.asList("http://localhost:4200", "https://*.vercel.app"));
+        if (corsAllowedOrigins != null && !corsAllowedOrigins.isBlank()) {
+            Arrays.stream(corsAllowedOrigins.split(","))
+                    .map(String::trim)
+                    .filter(origen -> !origen.isBlank())
+                    .forEach(origenesPermitidos::add);
+        }
+        configuracion.setAllowedOriginPatterns(origenesPermitidos);
+        configuracion.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         configuracion.setAllowedHeaders(Arrays.asList("Authorization", "Content-Type"));
         configuracion.setAllowCredentials(true);
 
